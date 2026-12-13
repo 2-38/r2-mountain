@@ -1,0 +1,65 @@
+"""Offline argument checks. The placeholder input cannot authorize R2 operations."""
+
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+
+class ReportPathTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.folder = Path(temp.name)
+        self.source = self.folder / "input.json"
+        self.source.write_text("{}")
+
+    def run_probe(self, report):
+        result = subprocess.run(
+            [
+                sys.executable, str(Path(__file__).with_name("r2_contract_probe.py")),
+                "--account-id", "0" * 32, "--bucket", "offline-test",
+                "--credentials-file", str(self.source), "--report-file", str(report),
+                "--allow-test-writes",
+            ],
+            capture_output=True, text=True, timeout=5,
+        )
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(self.source.read_text(), "{}")
+        return result.stderr
+
+    def test_same_path(self):
+        self.assertIn("must be different", self.run_probe(self.source))
+
+    def test_symbolic_link(self):
+        alias = self.folder / "alias"
+        alias.symlink_to(self.source)
+        self.assertIn("must be different", self.run_probe(alias))
+
+    def test_hard_link(self):
+        alias = self.folder / "alias"
+        os.link(self.source, alias)
+        self.assertIn("must be different", self.run_probe(alias))
+
+    def test_directory(self):
+        self.assertIn("must name a file", self.run_probe(self.folder))
+
+    def test_missing_parent(self):
+        self.assertIn("existing directory", self.run_probe(self.folder / "absent" / "report"))
+
+    def test_existing_distinct_report_is_not_overwritten_on_input_error(self):
+        path = self.folder / "report.json"
+        path.write_text("previous report")
+        self.assertIn("Provide JSON", self.run_probe(path))
+        self.assertEqual(path.read_text(), "previous report")
+
+    def test_separate_path_reaches_input_validation(self):
+        path = self.folder / "report.json"
+        self.assertIn("Provide JSON", self.run_probe(path))
+        self.assertFalse(path.exists())
+
+
+if __name__ == "__main__":
+    unittest.main()
