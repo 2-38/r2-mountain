@@ -27,6 +27,15 @@ if not re.fullmatch('[a-fA-F0-9]{32}', args.account_id):
     parser.error('Invalid Account ID format')
 if not re.fullmatch('[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]', args.bucket):
     parser.error('Invalid bucket format')
+# The report is written during cleanup. Fail before any remote writes if
+# that would replace the input, even through a hard link or a symlink.
+if not args.credentials_file.is_file():
+    parser.error('--credentials-file must name an existing file')
+if args.report_file is not None:
+    if args.report_file.is_dir() or not args.report_file.parent.is_dir():
+        parser.error('--report-file must name a file in an existing directory')
+    if args.report_file.exists() and args.report_file.samefile(args.credentials_file):
+        parser.error('--report-file and --credentials-file must be different files')
 HOST = args.account_id + ('.eu' if args.jurisdiction == 'eu' else '') + '.r2.cloudflarestorage.com'
 BUCKET = args.bucket
 PREFIX = 's3-mountain-tests/' + str(uuid.uuid4()) + '/'
