@@ -34,6 +34,8 @@ if not args.credentials_file.is_file():
 if args.report_file is not None:
     if args.report_file.is_dir() or not args.report_file.parent.is_dir():
         parser.error('--report-file must name a file in an existing directory')
+    if (args.report_file.exists() or args.report_file.is_symlink()) and not args.report_file.is_file():
+        parser.error('--report-file must name a regular file')
     if args.report_file.exists() and args.report_file.samefile(args.credentials_file):
         parser.error('--report-file and --credentials-file must be different files')
 HOST = args.account_id + ('.eu' if args.jurisdiction == 'eu' else '') + '.r2.cloudflarestorage.com'
