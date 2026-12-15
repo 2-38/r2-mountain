@@ -43,6 +43,17 @@ class ReportPathTests(unittest.TestCase):
         os.link(self.source, alias)
         self.assertIn("must be different", self.run_probe(alias))
 
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "requires named pipes")
+    def test_named_pipe_cannot_block_report_cleanup(self):
+        pipe = self.folder / "report.pipe"
+        os.mkfifo(pipe)
+        self.assertIn("regular file", self.run_probe(pipe))
+
+    def test_dangling_report_link(self):
+        alias = self.folder / "report.json"
+        alias.symlink_to(self.folder / "missing" / "target")
+        self.assertIn("regular file", self.run_probe(alias))
+
     def test_directory(self):
         self.assertIn("must name a file", self.run_probe(self.folder))
 
