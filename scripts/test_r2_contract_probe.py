@@ -30,6 +30,18 @@ class ReportPathTests(unittest.TestCase):
         self.assertEqual(self.source.read_text(), "{}")
         return result.stderr
 
+    def test_missing_write_consent_stops_before_reading_input(self):
+        result = subprocess.run(
+            [
+                sys.executable, str(Path(__file__).with_name("r2_contract_probe.py")),
+                "--account-id", "0" * 32, "--bucket", "offline-test",
+                "--credentials-file", str(self.folder / "missing.json"),
+            ],
+            capture_output=True, text=True, timeout=5,
+        )
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("required: --allow-test-writes", result.stderr)
+
     def test_same_path(self):
         self.assertIn("must be different", self.run_probe(self.source))
 
