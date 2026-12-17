@@ -83,6 +83,40 @@ class ReportPathTests(unittest.TestCase):
         self.assertIn("Provide JSON", self.run_probe(path))
         self.assertFalse(path.exists())
 
+    def test_non_utf8_credentials_file_fails_cleanly_without_traceback(self):
+        self.source.write_bytes(b"\xff\xfe\x00\x01")
+        result = subprocess.run(
+            [
+                sys.executable, str(Path(__file__).with_name("r2_contract_probe.py")),
+                "--account-id", "0" * 32, "--bucket", "offline-test",
+                "--credentials-file", str(self.source),
+                "--allow-test-writes",
+            ],
+            capture_output=True, text=True, timeout=5,
+        )
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("UTF-8", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+
+    def test_blank_secret_access_key_fails_before_remote_calls(self):
+        for payload in (
+            '{"accessKeyId": "' + ("1" * 32) + '", "secretAccessKey": "   "}',
+            '{"accessKeyID": null, "accessKeyId": "' + ("1" * 32) + '", "secretAccessKey": ""}',
+        ):
+            self.source.write_text(payload)
+            result = subprocess.run(
+                [
+                    sys.executable, str(Path(__file__).with_name("r2_contract_probe.py")),
+                    "--account-id", "0" * 32, "--bucket", "offline-test",
+                    "--credentials-file", str(self.source),
+                    "--allow-test-writes",
+                ],
+                capture_output=True, text=True, timeout=5,
+            )
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("secretAccessKey must be non-empty", result.stderr)
+            self.assertNotIn("1" * 32, result.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

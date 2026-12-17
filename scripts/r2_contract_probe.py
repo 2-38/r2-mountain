@@ -49,14 +49,26 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 opener = urllib.request.build_opener(NoRedirect())
-raw = args.credentials_file.read_text()
+try:
+    raw = args.credentials_file.read_text(encoding='utf-8')
+except (OSError, UnicodeDecodeError):
+    parser.error('Could not read --credentials-file as UTF-8; values never displayed.')
 try:
     credential_json = json.loads(raw)
 except ValueError:
     credential_json = None
-if isinstance(credential_json, dict) and isinstance(credential_json.get('accessKeyID', credential_json.get('accessKeyId')), str) and isinstance(credential_json.get('secretAccessKey'), str):
-    access_id = credential_json.get('accessKeyID', credential_json.get('accessKeyId'))
-    secret = credential_json['secretAccessKey']
+raw_access_id = None
+raw_secret = None
+if isinstance(credential_json, dict):
+    raw_access_id = credential_json.get('accessKeyID')
+    if raw_access_id is None:
+        raw_access_id = credential_json.get('accessKeyId')
+    raw_secret = credential_json.get('secretAccessKey')
+if isinstance(raw_access_id, str) and isinstance(raw_secret, str):
+    access_id = raw_access_id.strip()
+    secret = raw_secret.strip()
+    if not secret:
+        parser.error('secretAccessKey must be non-empty; values never displayed.')
 else:
     tokens = set(re.findall(r'cfat_[A-Za-z0-9_-]+',raw))
     secrets = set(re.findall(r'(?<![0-9a-fA-F])[0-9a-fA-F]{64}(?![0-9a-fA-F])',raw))
