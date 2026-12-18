@@ -14,7 +14,7 @@ import urllib.request
 import uuid
 import xml.etree.ElementTree as ET
 
-parser = argparse.ArgumentParser(description='Opt-in R2 conditional write contract probe; uses synthetic data only.')
+parser = argparse.ArgumentParser(allow_abbrev=False, description='Opt-in R2 conditional write contract probe; uses synthetic data only.')
 parser.add_argument('--account-id', required=True)
 parser.add_argument('--bucket', required=True)
 parser.add_argument('--credentials-file', required=True, type=Path)
