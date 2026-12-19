@@ -5,6 +5,7 @@ import datetime
 import hashlib
 import hmac
 import json
+import os
 from pathlib import Path
 import re
 import sys
@@ -14,12 +15,20 @@ import urllib.request
 import uuid
 import xml.etree.ElementTree as ET
 
+
+def report_path(value):
+    # Check the raw final component before Path normalizes directory syntax.
+    if os.path.basename(value) in ("", ".", ".."):
+        raise argparse.ArgumentTypeError('--report-file must name a file, not a directory')
+    return Path(value)
+
+
 parser = argparse.ArgumentParser(allow_abbrev=False, description='Opt-in R2 conditional write contract probe; uses synthetic data only.')
 parser.add_argument('--account-id', required=True)
 parser.add_argument('--bucket', required=True)
 parser.add_argument('--credentials-file', required=True, type=Path)
 parser.add_argument('--jurisdiction', choices=['standard', 'eu'], default='standard')
-parser.add_argument('--report-file', type=Path)
+parser.add_argument('--report-file', type=report_path)
 parser.add_argument('--allow-test-writes', action='store_true', required=True,
                     help='Create and delete only synthetic objects under a fresh s3-mountain-tests UUID prefix')
 args = parser.parse_args()
