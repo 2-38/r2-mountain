@@ -81,11 +81,14 @@ class ReportPathTests(unittest.TestCase):
     def test_directory(self):
         self.assertIn("must name a file", self.run_probe(self.folder))
 
-    def test_report_path_with_trailing_separator_does_not_replace_a_file(self):
+    def test_report_directory_syntax_is_rejected_before_input_read(self):
         report = self.folder / "previous.json"
         report.write_text("previous report")
-        self.assertIn("--report-file must name a file", self.run_probe(str(report) + os.sep))
-        self.assertEqual(report.read_text(), "previous report")
+        for suffix in ("", ".", ".."):
+            with self.subTest(suffix=suffix):
+                stderr = self.run_probe(str(report) + os.sep + suffix)
+                self.assertIn("--report-file must name a file, not a directory", stderr)
+                self.assertEqual(report.read_text(), "previous report")
 
     def test_missing_parent(self):
         self.assertIn("existing directory", self.run_probe(self.folder / "absent" / "report"))

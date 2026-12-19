@@ -17,8 +17,8 @@ import xml.etree.ElementTree as ET
 
 
 def report_path(value):
-    # Path would silently strip a trailing separator before the file checks.
-    if value.endswith(os.sep) or (os.altsep and value.endswith(os.altsep)):
+    # Check the raw final component before Path normalizes directory syntax.
+    if os.path.basename(value) in ("", ".", ".."):
         raise argparse.ArgumentTypeError('--report-file must name a file, not a directory')
     return Path(value)
 
