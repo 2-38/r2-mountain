@@ -81,6 +81,12 @@ class ReportPathTests(unittest.TestCase):
     def test_directory(self):
         self.assertIn("must name a file", self.run_probe(self.folder))
 
+    def test_report_path_with_trailing_separator_does_not_replace_a_file(self):
+        report = self.folder / "previous.json"
+        report.write_text("previous report")
+        self.assertIn("--report-file must name a file", self.run_probe(str(report) + os.sep))
+        self.assertEqual(report.read_text(), "previous report")
+
     def test_missing_parent(self):
         self.assertIn("existing directory", self.run_probe(self.folder / "absent" / "report"))
 
