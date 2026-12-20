@@ -34,7 +34,11 @@ parser.add_argument('--allow-test-writes', action='store_true', required=True,
 args = parser.parse_args()
 if not re.fullmatch('[a-fA-F0-9]{32}', args.account_id):
     parser.error('Invalid Account ID format')
-if not re.fullmatch('[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]', args.bucket):
+if (
+    not re.fullmatch('[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]', args.bucket)
+    or '..' in args.bucket
+    or re.fullmatch(r'(?:\d{1,3}\.){3}\d{1,3}', args.bucket)
+):
     parser.error('Invalid bucket format')
 # The report is written during cleanup. Fail before any remote writes if
 # that would replace the input, even through a hard link or a symlink.

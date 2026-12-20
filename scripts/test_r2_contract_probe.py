@@ -138,6 +138,33 @@ class ReportPathTests(unittest.TestCase):
             self.assertIn("secretAccessKey must be non-empty", result.stderr)
             self.assertNotIn("1" * 32, result.stderr)
 
+    def test_bucket_rejects_consecutive_dots_and_ip_address_syntax(self):
+        for bucket in ("my..bucket", "a...b", "192.168.1.1", "10.0.0.1"):
+            with self.subTest(bucket=bucket):
+                result = subprocess.run(
+                    [
+                        sys.executable, str(Path(__file__).with_name("r2_contract_probe.py")),
+                        "--account-id", "0" * 32, "--bucket", bucket,
+                        "--credentials-file", str(self.folder / "missing.json"),
+                        "--allow-test-writes",
+                    ],
+                    capture_output=True, text=True, timeout=5,
+                )
+                self.assertEqual(result.returncode, 2)
+                self.assertIn("Invalid bucket format", result.stderr)
+
+        valid = subprocess.run(
+            [
+                sys.executable, str(Path(__file__).with_name("r2_contract_probe.py")),
+                "--account-id", "0" * 32, "--bucket", "my.test-bucket",
+                "--credentials-file", str(self.folder / "missing.json"),
+                "--allow-test-writes",
+            ],
+            capture_output=True, text=True, timeout=5,
+        )
+        self.assertEqual(valid.returncode, 2)
+        self.assertIn("--credentials-file must name an existing file", valid.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
