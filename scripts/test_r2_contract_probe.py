@@ -165,6 +165,71 @@ class ReportPathTests(unittest.TestCase):
         self.assertEqual(valid.returncode, 2)
         self.assertIn("--credentials-file must name an existing file", valid.stderr)
 
+    def test_malformed_secret_access_key_fails_before_remote_calls(self):
+        for secret in (
+            "secret-part-1\\nsecret-part-2",
+            "secret-part-1\\rsecret-part-2",
+            "secret-trailing-newline\\n",
+            "secret with space",
+            "secret\\twith-tab",
+            "secret-非ASCII",
+        ):
+            with self.subTest(secret=secret):
+                self.source.write_text(
+                    '{"accessKeyId": "' + ("1" * 32) + '", "secretAccessKey": "' + secret + '"}'
+                )
+                result = subprocess.run(
+                    [
+                        sys.executable, str(Path(__file__).with_name("r2_contract_probe.py")),
+                        "--account-id", "0" * 32, "--bucket", "offline-test",
+                        "--credentials-file", str(self.source),
+                        "--allow-test-writes",
+                    ],
+                    capture_output=True, text=True, timeout=5,
+                )
+                self.assertEqual(result.returncode, 2)
+                self.assertIn("printable non-whitespace ASCII", result.stderr)
+                self.assertNotIn("secret-", result.stderr)
+                self.assertNotIn("1" * 32, result.stderr)
+
+    def test_conflicting_access_key_fields_fail_before_remote_calls(self):
+        for payload in (
+            '{"accessKeyID": "' + ("1" * 32) + '", "accessKeyId": "' + ("2" * 32) + '", "secretAccessKey": "validsecret"}',
+            '{"accessKeyID": "' + ("1" * 32) + '", "accessKeyId": 123, "secretAccessKey": "validsecret"}',
+        ):
+            with self.subTest(payload=payload):
+                self.source.write_text(payload)
+                result = subprocess.run(
+                    [
+                        sys.executable, str(Path(__file__).with_name("r2_contract_probe.py")),
+                        "--account-id", "0" * 32, "--bucket", "offline-test",
+                        "--credentials-file", str(self.source),
+                        "--allow-test-writes",
+                    ],
+                    capture_output=True, text=True, timeout=5,
+                )
+                self.assertEqual(result.returncode, 2)
+                self.assertIn("Conflicting accessKeyID and accessKeyId", result.stderr)
+                self.assertNotIn("1" * 32, result.stderr)
+                self.assertNotIn("2" * 32, result.stderr)
+
+    def test_access_key_id_with_newline_fails_before_remote_calls(self):
+        self.source.write_text(
+            '{"accessKeyId": "' + ("1" * 32) + '\\n", "secretAccessKey": "validsecret"}'
+        )
+        result = subprocess.run(
+            [
+                sys.executable, str(Path(__file__).with_name("r2_contract_probe.py")),
+                "--account-id", "0" * 32, "--bucket", "offline-test",
+                "--credentials-file", str(self.source),
+                "--allow-test-writes",
+            ],
+            capture_output=True, text=True, timeout=5,
+        )
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("distinct S3 Access Key ID", result.stderr)
+        self.assertNotIn("1" * 32, result.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

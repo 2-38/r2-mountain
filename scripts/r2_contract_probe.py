@@ -51,7 +51,7 @@ if args.report_file is not None:
         parser.error('--report-file must name a regular file')
     if args.report_file.exists() and args.report_file.samefile(args.credentials_file):
         parser.error('--report-file and --credentials-file must be different files')
-HOST = args.account_id + ('.eu' if args.jurisdiction == 'eu' else '') + '.r2.cloudflarestorage.com'
+HOST = args.account_id.lower() + ('.eu' if args.jurisdiction == 'eu' else '') + '.r2.cloudflarestorage.com'
 BUCKET = args.bucket
 PREFIX = 's3-mountain-tests/' + str(uuid.uuid4()) + '/'
 KEYS = set()
@@ -73,15 +73,26 @@ except ValueError:
 raw_access_id = None
 raw_secret = None
 if isinstance(credential_json, dict):
-    raw_access_id = credential_json.get('accessKeyID')
-    if raw_access_id is None:
-        raw_access_id = credential_json.get('accessKeyId')
+    upper_access_id = credential_json.get('accessKeyID')
+    lower_access_id = credential_json.get('accessKeyId')
+    if upper_access_id is not None and lower_access_id is not None:
+        if (
+            not isinstance(upper_access_id, str)
+            or not isinstance(lower_access_id, str)
+            or upper_access_id.strip() != lower_access_id.strip()
+        ):
+            parser.error('Conflicting accessKeyID and accessKeyId values; values never displayed.')
+    raw_access_id = upper_access_id if upper_access_id is not None else lower_access_id
     raw_secret = credential_json.get('secretAccessKey')
 if isinstance(raw_access_id, str) and isinstance(raw_secret, str):
+    if any(ch in '\r\n' for ch in raw_access_id):
+        parser.error('A distinct S3 Access Key ID is required; Account ID is not Access Key ID.')
     access_id = raw_access_id.strip()
     secret = raw_secret.strip()
     if not secret:
         parser.error('secretAccessKey must be non-empty; values never displayed.')
+    if any(ch in '\r\n' for ch in raw_secret) or any(ord(ch) < 33 or ord(ch) > 126 for ch in secret):
+        parser.error('secretAccessKey must contain only printable non-whitespace ASCII characters; values never displayed.')
 else:
     tokens = set(re.findall(r'cfat_[A-Za-z0-9_-]+',raw))
     secrets = set(re.findall(r'(?<![0-9a-fA-F])[0-9a-fA-F]{64}(?![0-9a-fA-F])',raw))
