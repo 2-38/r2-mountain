@@ -82,11 +82,14 @@ if isinstance(credential_json, dict):
             or upper_access_id.strip() != lower_access_id.strip()
         ):
             parser.error('Conflicting accessKeyID and accessKeyId values; values never displayed.')
+    if (
+        (isinstance(upper_access_id, str) and any(ch in '\r\n' for ch in upper_access_id))
+        or (isinstance(lower_access_id, str) and any(ch in '\r\n' for ch in lower_access_id))
+    ):
+        parser.error('A distinct S3 Access Key ID is required; Account ID is not Access Key ID.')
     raw_access_id = upper_access_id if upper_access_id is not None else lower_access_id
     raw_secret = credential_json.get('secretAccessKey')
 if isinstance(raw_access_id, str) and isinstance(raw_secret, str):
-    if any(ch in '\r\n' for ch in raw_access_id):
-        parser.error('A distinct S3 Access Key ID is required; Account ID is not Access Key ID.')
     access_id = raw_access_id.strip()
     secret = raw_secret.strip()
     if not secret:

@@ -214,21 +214,24 @@ class ReportPathTests(unittest.TestCase):
                 self.assertNotIn("2" * 32, result.stderr)
 
     def test_access_key_id_with_newline_fails_before_remote_calls(self):
-        self.source.write_text(
-            '{"accessKeyId": "' + ("1" * 32) + '\\n", "secretAccessKey": "validsecret"}'
-        )
-        result = subprocess.run(
-            [
-                sys.executable, str(Path(__file__).with_name("r2_contract_probe.py")),
-                "--account-id", "0" * 32, "--bucket", "offline-test",
-                "--credentials-file", str(self.source),
-                "--allow-test-writes",
-            ],
-            capture_output=True, text=True, timeout=5,
-        )
-        self.assertEqual(result.returncode, 2)
-        self.assertIn("distinct S3 Access Key ID", result.stderr)
-        self.assertNotIn("1" * 32, result.stderr)
+        for payload in (
+            '{"accessKeyId": "' + ("1" * 32) + '\\n", "secretAccessKey": "validsecret"}',
+            '{"accessKeyID": "' + ("1" * 32) + '", "accessKeyId": "' + ("1" * 32) + '\\n", "secretAccessKey": "validsecret"}',
+        ):
+            with self.subTest(payload=payload):
+                self.source.write_text(payload)
+                result = subprocess.run(
+                    [
+                        sys.executable, str(Path(__file__).with_name("r2_contract_probe.py")),
+                        "--account-id", "0" * 32, "--bucket", "offline-test",
+                        "--credentials-file", str(self.source),
+                        "--allow-test-writes",
+                    ],
+                    capture_output=True, text=True, timeout=5,
+                )
+                self.assertEqual(result.returncode, 2)
+                self.assertIn("distinct S3 Access Key ID", result.stderr)
+                self.assertNotIn("1" * 32, result.stderr)
 
 
 if __name__ == "__main__":
