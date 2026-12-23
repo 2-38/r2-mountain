@@ -17,13 +17,14 @@ public struct R2Configuration: Codable, Sendable, Equatable {
 
   public var endpoint: URL {
     let suffix = jurisdiction == .eu ? ".eu" : ""
-    return URL(string: "https://\(accountID)\(suffix).r2.cloudflarestorage.com")!
+    return URL(string: "https://\(accountID.lowercased())\(suffix).r2.cloudflarestorage.com")!
   }
 
   public func validate() throws {
     guard accountID.range(of: "^[a-fA-F0-9]{32}$", options: .regularExpression) != nil,
       bucket.range(of: "^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$", options: .regularExpression) != nil,
-      !bucket.contains("..")
+      !bucket.contains(".."),
+      bucket.range(of: "^(?:[0-9]{1,3}\\.){3}[0-9]{1,3}$", options: .regularExpression) == nil
     else { throw S3Failure(status: 0, code: "InvalidConfiguration") }
   }
 }

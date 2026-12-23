@@ -250,4 +250,47 @@ struct S3ClientTests {
     }
     #expect(await transport.requests().isEmpty)
   }
+
+  @Test("Uppercase account IDs canonicalize to lowercase endpoint and Host header")
+  func uppercaseAccountIDCanonicalizesHost() async throws {
+    let upperAccount = String(repeating: "A", count: 32)
+    let lowerAccount = String(repeating: "a", count: 32)
+    let config = R2Configuration(accountID: upperAccount, bucket: "drive", jurisdiction: .eu)
+    try config.validate()
+    #expect(config.endpoint.absoluteString == "https://\(lowerAccount).eu.r2.cloudflarestorage.com")
+    let transport = RecordingS3Transport([
+      s3Response(xml: "<ListBucketResult><IsTruncated>false</IsTruncated></ListBucketResult>")
+    ])
+    let client = S3Client(
+      configuration: config,
+      credentials: S3Credentials(accessKeyID: "access", secretAccessKey: "secret"),
+      transport: transport,
+      dateProvider: { Date(timeIntervalSince1970: 1_794_000_000) }
+    )
+    try await client.testConnection()
+    let request = try #require(await transport.requests().first)
+    #expect(request.headers["host"] == "\(lowerAccount).eu.r2.cloudflarestorage.com")
+  }
+
+  @Test("IPv4-formatted bucket names are rejected before transport")
+  func rejectsIPFormattedBucketNames() async throws {
+    let account = String(repeating: "a", count: 32)
+    for bucket in ["192.168.1.1", "10.0.0.1", "0.0.0.0"] {
+      let config = R2Configuration(accountID: account, bucket: bucket)
+      #expect(throws: S3Failure(status: 0, code: "InvalidConfiguration")) {
+        try config.validate()
+      }
+      let transport = RecordingS3Transport([])
+      let client = S3Client(
+        configuration: config,
+        credentials: S3Credentials(accessKeyID: "access", secretAccessKey: "secret"),
+        transport: transport
+      )
+      await #expect(throws: S3Failure(status: 0, code: "InvalidConfiguration")) {
+        try await client.testConnection()
+      }
+      #expect(await transport.requests().isEmpty)
+    }
+    try R2Configuration(accountID: account, bucket: "my.test-bucket").validate()
+  }
 }
